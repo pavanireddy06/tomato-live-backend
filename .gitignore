@@ -6,4 +6,5 @@ npm-debug.log*
 server/node_modules/
 client/node_modules/
 client/dist/
-demo-video/
+demo-video/*
+!demo-video/food-delivery-demo.webm

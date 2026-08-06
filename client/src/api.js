@@ -1,22 +1,22 @@
 const API_URL = import.meta.env.VITE_API_URL || "/api";
 
 export function getToken() {
-  return localStorage.getItem("ttm_token");
+  return localStorage.getItem("food_token");
 }
 
 export function setSession(token, user) {
-  localStorage.setItem("ttm_token", token);
-  localStorage.setItem("ttm_user", JSON.stringify(user));
+  localStorage.setItem("food_token", token);
+  localStorage.setItem("food_user", JSON.stringify(user));
 }
 
 export function clearSession() {
-  localStorage.removeItem("ttm_token");
-  localStorage.removeItem("ttm_user");
+  localStorage.removeItem("food_token");
+  localStorage.removeItem("food_user");
 }
 
 export function getStoredUser() {
   try {
-    return JSON.parse(localStorage.getItem("ttm_user"));
+    return JSON.parse(localStorage.getItem("food_user"));
   } catch {
     return null;
   }

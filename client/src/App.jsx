@@ -1,111 +1,107 @@
 import {
-  CalendarClock,
-  CheckCircle2,
-  ClipboardList,
-  FolderKanban,
+  BadgeIndianRupee,
+  ChefHat,
+  CirclePlus,
+  Edit3,
+  Home,
+  LogIn,
   LogOut,
-  Plus,
-  ShieldCheck,
-  UserRound,
-  UsersRound
+  Minus,
+  ShoppingCart,
+  Trash2,
+  Utensils
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api, clearSession, getStoredUser, setSession } from "./api.js";
 
-const emptyProjectForm = { name: "", description: "", members: [] };
-const emptyTaskForm = {
-  title: "",
-  description: "",
-  project: "",
-  assignedTo: "",
-  status: "pending",
-  priority: "medium",
-  dueDate: ""
-};
+const emptyFood = { name: "", description: "", price: "", category: "", image: "" };
+const seedFoods = [
+  {
+    _id: "demo-1",
+    name: "Margherita Pizza",
+    description: "Stone-baked pizza with fresh mozzarella, basil and tomato sauce.",
+    price: 299,
+    category: "Pizza",
+    image: "https://images.unsplash.com/photo-1604068549290-dea0e4a305ca?auto=format&fit=crop&w=900&q=80"
+  },
+  {
+    _id: "demo-2",
+    name: "Paneer Tikka Bowl",
+    description: "Smoky paneer, saffron rice, salad crunch and mint yoghurt.",
+    price: 249,
+    category: "Indian",
+    image: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=900&q=80"
+  },
+  {
+    _id: "demo-3",
+    name: "Classic Veg Burger",
+    description: "Crispy vegetable patty with cheddar, lettuce and house sauce.",
+    price: 179,
+    category: "Burger",
+    image: "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=900&q=80"
+  }
+];
 
-function formatDate(value) {
-  if (!value) return "No date";
-  return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(value));
+function currency(value) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value || 0);
 }
 
-function isOverdue(task) {
-  return task.status !== "completed" && new Date(task.dueDate) < new Date();
+function loadCart() {
+  try {
+    return JSON.parse(localStorage.getItem("food_cart")) || [];
+  } catch {
+    return [];
+  }
 }
 
 export default function App() {
   const [user, setUser] = useState(getStoredUser());
-  const [view, setView] = useState("dashboard");
-  const [authMode, setAuthMode] = useState("login");
-  const [authForm, setAuthForm] = useState({ name: "", email: "", password: "", role: "member" });
-  const [dashboard, setDashboard] = useState(null);
-  const [users, setUsers] = useState([]);
-  const [projects, setProjects] = useState([]);
-  const [tasks, setTasks] = useState([]);
-  const [projectForm, setProjectForm] = useState(emptyProjectForm);
-  const [taskForm, setTaskForm] = useState(emptyTaskForm);
-  const [filters, setFilters] = useState({ status: "", project: "", assignedTo: "", overdue: false });
+  const [view, setView] = useState("home");
+  const [foods, setFoods] = useState([]);
+  const [cart, setCart] = useState(loadCart());
+  const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
+  const [foodForm, setFoodForm] = useState(emptyFood);
+  const [editingId, setEditingId] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const isAdmin = user?.role === "admin";
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const totalPrice = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const visibleFoods = foods.length ? foods : seedFoods;
 
-  async function loadData() {
-    if (!user) return;
+  useEffect(() => {
+    localStorage.setItem("food_cart", JSON.stringify(cart));
+  }, [cart]);
 
+  useEffect(() => {
+    loadFoods();
+  }, []);
+
+  async function loadFoods() {
     setLoading(true);
-    setMessage("");
-
     try {
-      const [dashboardData, projectData, taskData, userData] = await Promise.all([
-        api("/dashboard"),
-        api("/projects"),
-        api(`/tasks${taskQuery}`),
-        isAdmin ? api("/users") : Promise.resolve([])
-      ]);
-
-      setDashboard(dashboardData);
-      setProjects(projectData);
-      setTasks(taskData);
-      setUsers(userData);
+      const data = await api("/foods");
+      setFoods(data.foods || []);
     } catch (error) {
-      setMessage(error.message);
+      setMessage("Using demo menu until the API is connected.");
     } finally {
       setLoading(false);
     }
   }
 
-  const taskQuery = useMemo(() => {
-    const params = new URLSearchParams();
-    if (filters.status) params.set("status", filters.status);
-    if (filters.project) params.set("project", filters.project);
-    if (filters.assignedTo && isAdmin) params.set("assignedTo", filters.assignedTo);
-    if (filters.overdue) params.set("overdue", "true");
-    const query = params.toString();
-    return query ? `?${query}` : "";
-  }, [filters, isAdmin]);
-
-  useEffect(() => {
-    loadData();
-  }, [user, taskQuery]);
-
-  async function handleAuth(event) {
+  async function submitAuth(mode, event) {
     event.preventDefault();
-    setLoading(true);
     setMessage("");
+    setLoading(true);
 
     try {
-      const payload = authMode === "signup"
-        ? authForm
-        : { email: authForm.email, password: authForm.password };
-      const data = await api(`/auth/${authMode}`, {
-        method: "POST",
-        body: JSON.stringify(payload)
-      });
-
+      const payload = mode === "register" ? authForm : { email: authForm.email, password: authForm.password };
+      const data = await api(`/auth/${mode}`, { method: "POST", body: JSON.stringify(payload) });
       setSession(data.token, data.user);
       setUser(data.user);
-      setView("dashboard");
-      setAuthForm({ name: "", email: "", password: "", role: "member" });
+      setAuthForm({ name: "", email: "", password: "" });
+      setView("home");
+      setMessage(data.message);
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -116,352 +112,262 @@ export default function App() {
   function logout() {
     clearSession();
     setUser(null);
-    setDashboard(null);
-    setProjects([]);
-    setTasks([]);
-    setUsers([]);
-    setView("dashboard");
+    setView("home");
+    setMessage("Logged out successfully");
   }
 
-  async function createProject(event) {
+  function requireLogin(nextView) {
+    if (!user) {
+      setMessage("Please login first.");
+      setView("login");
+      return;
+    }
+
+    setView(nextView);
+  }
+
+  async function submitFood(event) {
     event.preventDefault();
     setMessage("");
 
     try {
-      await api("/projects", {
-        method: "POST",
-        body: JSON.stringify(projectForm)
-      });
-      setProjectForm(emptyProjectForm);
-      await loadData();
-      setMessage("Project created");
+      const endpoint = editingId ? `/foods/${editingId}` : "/foods";
+      const method = editingId ? "PUT" : "POST";
+      const data = await api(endpoint, { method, body: JSON.stringify(foodForm) });
+      setMessage(data.message);
+      setFoodForm(emptyFood);
+      setEditingId("");
+      await loadFoods();
+      setView("menu");
     } catch (error) {
       setMessage(error.message);
     }
   }
 
-  async function deleteProject(id) {
-    setMessage("");
-    try {
-      await api(`/projects/${id}`, { method: "DELETE" });
-      await loadData();
-      setMessage("Project deleted");
-    } catch (error) {
-      setMessage(error.message);
+  async function deleteFood(id) {
+    if (id.startsWith("demo-")) {
+      setMessage("Demo items cannot be deleted. Add your own item after logging in.");
+      return;
     }
-  }
-
-  async function createTask(event) {
-    event.preventDefault();
-    setMessage("");
 
     try {
-      await api("/tasks", {
-        method: "POST",
-        body: JSON.stringify(taskForm)
-      });
-      setTaskForm(emptyTaskForm);
-      await loadData();
-      setMessage("Task created");
+      const data = await api(`/foods/${id}`, { method: "DELETE" });
+      setMessage(data.message);
+      await loadFoods();
     } catch (error) {
       setMessage(error.message);
     }
   }
 
-  async function updateTaskStatus(task, status) {
-    setMessage("");
-    try {
-      await api(`/tasks/${task._id}`, {
-        method: "PUT",
-        body: JSON.stringify({ status })
-      });
-      await loadData();
-    } catch (error) {
-      setMessage(error.message);
+  function editFood(food) {
+    if (food._id.startsWith("demo-")) {
+      setMessage("Demo items are read-only. Add a new item to test editing.");
+      return;
     }
+
+    setEditingId(food._id);
+    setFoodForm({
+      name: food.name,
+      description: food.description,
+      price: String(food.price),
+      category: food.category,
+      image: food.image
+    });
+    requireLogin("add");
   }
 
-  async function deleteTask(id) {
-    setMessage("");
-    try {
-      await api(`/tasks/${id}`, { method: "DELETE" });
-      await loadData();
-      setMessage("Task deleted");
-    } catch (error) {
-      setMessage(error.message);
-    }
+  function addToCart(food) {
+    setCart((items) => {
+      const existing = items.find((item) => item._id === food._id);
+      if (existing) {
+        return items.map((item) => item._id === food._id ? { ...item, quantity: item.quantity + 1 } : item);
+      }
+
+      return [...items, { ...food, quantity: 1 }];
+    });
+    setMessage(`${food.name} added to cart`);
   }
 
-  if (!user) {
-    return (
-      <main className="auth-page">
-        <section className="auth-panel">
-          <div>
-            <p className="eyebrow">Team Task Manager</p>
-            <h1>{authMode === "login" ? "Welcome back" : "Create your workspace account"}</h1>
-          </div>
-
-          <form onSubmit={handleAuth} className="stack">
-            {authMode === "signup" && (
-              <>
-                <label>
-                  Name
-                  <input value={authForm.name} onChange={(event) => setAuthForm({ ...authForm, name: event.target.value })} required />
-                </label>
-                <label>
-                  Role
-                  <select value={authForm.role} onChange={(event) => setAuthForm({ ...authForm, role: event.target.value })}>
-                    <option value="member">Member</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </label>
-              </>
-            )}
-            <label>
-              Email
-              <input type="email" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} required />
-            </label>
-            <label>
-              Password
-              <input type="password" minLength="6" value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} required />
-            </label>
-            {message && <p className="notice">{message}</p>}
-            <button className="primary" disabled={loading}>
-              {loading ? "Working..." : authMode === "login" ? "Log in" : "Sign up"}
-            </button>
-          </form>
-
-          <button className="link-button" onClick={() => setAuthMode(authMode === "login" ? "signup" : "login")}>
-            {authMode === "login" ? "Need an account? Sign up" : "Already registered? Log in"}
-          </button>
-        </section>
-      </main>
-    );
+  function changeQuantity(id, delta) {
+    setCart((items) => items
+      .map((item) => item._id === id ? { ...item, quantity: item.quantity + delta } : item)
+      .filter((item) => item.quantity > 0));
   }
+
+  const page = useMemo(() => {
+    if (view === "login") return <Auth title="Login" mode="login" form={authForm} setForm={setAuthForm} onSubmit={submitAuth} loading={loading} />;
+    if (view === "register") return <Auth title="Create account" mode="register" form={authForm} setForm={setAuthForm} onSubmit={submitAuth} loading={loading} />;
+    if (view === "menu") return <Menu foods={visibleFoods} addToCart={addToCart} editFood={editFood} deleteFood={deleteFood} user={user} />;
+    if (view === "add") return <FoodForm foodForm={foodForm} setFoodForm={setFoodForm} onSubmit={submitFood} editing={Boolean(editingId)} />;
+    if (view === "cart") return <Cart items={cart} total={totalPrice} changeQuantity={changeQuantity} remove={(id) => setCart(cart.filter((item) => item._id !== id))} clear={() => setCart([])} />;
+    return <HomePage setView={setView} requireLogin={requireLogin} featured={visibleFoods.slice(0, 3)} addToCart={addToCart} />;
+  }, [view, authForm, foodForm, editingId, visibleFoods, cart, totalPrice, loading, user]);
 
   return (
-    <main className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <FolderKanban size={26} />
-          <span>TaskFlow</span>
+    <main>
+      <nav className="navbar">
+        <button className="brand" onClick={() => setView("home")}><ChefHat size={28} /> QuickBite</button>
+        <div className="nav-links">
+          <button onClick={() => setView("home")}><Home size={18} /> Home</button>
+          <button onClick={() => setView("menu")}><Utensils size={18} /> Menu</button>
+          <button onClick={() => requireLogin("add")}><CirclePlus size={18} /> Add Food</button>
+          <button onClick={() => setView("cart")}><ShoppingCart size={18} /> Cart <span>{totalItems}</span></button>
+          {user ? (
+            <>
+              <strong>Hi, {user.name}</strong>
+              <button onClick={logout}><LogOut size={18} /> Logout</button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => setView("login")}><LogIn size={18} /> Login</button>
+              <button className="register" onClick={() => setView("register")}>Register</button>
+            </>
+          )}
         </div>
-        <nav>
-          <button className={view === "dashboard" ? "active" : ""} onClick={() => setView("dashboard")}><ClipboardList size={18} />Dashboard</button>
-          <button className={view === "projects" ? "active" : ""} onClick={() => setView("projects")}><FolderKanban size={18} />Projects</button>
-          <button className={view === "tasks" ? "active" : ""} onClick={() => setView("tasks")}><CheckCircle2 size={18} />Tasks</button>
-        </nav>
-        <div className="profile">
-          {isAdmin ? <ShieldCheck size={18} /> : <UserRound size={18} />}
-          <div>
-            <strong>{user.name}</strong>
-            <span>{user.role}</span>
-          </div>
-        </div>
-        <button className="ghost" onClick={logout}><LogOut size={18} />Log out</button>
-      </aside>
+      </nav>
 
-      <section className="content">
-        <header className="topbar">
-          <div>
-            <p className="eyebrow">{isAdmin ? "Admin workspace" : "Member workspace"}</p>
-            <h1>{view[0].toUpperCase() + view.slice(1)}</h1>
-          </div>
-          {loading && <span className="sync">Syncing...</span>}
-        </header>
-
-        {message && <p className="notice">{message}</p>}
-
-        {view === "dashboard" && (
-          <Dashboard dashboard={dashboard} tasks={tasks} />
-        )}
-
-        {view === "projects" && (
-          <Projects
-            isAdmin={isAdmin}
-            projects={projects}
-            users={users}
-            form={projectForm}
-            setForm={setProjectForm}
-            createProject={createProject}
-            deleteProject={deleteProject}
-          />
-        )}
-
-        {view === "tasks" && (
-          <Tasks
-            isAdmin={isAdmin}
-            tasks={tasks}
-            users={users}
-            projects={projects}
-            form={taskForm}
-            setForm={setTaskForm}
-            filters={filters}
-            setFilters={setFilters}
-            createTask={createTask}
-            updateTaskStatus={updateTaskStatus}
-            deleteTask={deleteTask}
-          />
-        )}
-      </section>
+      {message && <p className="notice">{message}</p>}
+      {loading && <p className="notice muted">Loading fresh menu data...</p>}
+      {page}
     </main>
   );
 }
 
-function Dashboard({ dashboard, tasks }) {
-  const cards = [
-    ["Projects", dashboard?.totalProjects ?? 0, <FolderKanban size={22} />],
-    ["Tasks", dashboard?.totalTasks ?? 0, <ClipboardList size={22} />],
-    ["In progress", dashboard?.statusCounts?.inProgress ?? 0, <CalendarClock size={22} />],
-    ["Overdue", dashboard?.overdue ?? 0, <CheckCircle2 size={22} />]
-  ];
-
+function HomePage({ setView, requireLogin, featured, addToCart }) {
   return (
     <>
-      <section className="metric-grid">
-        {cards.map(([label, value, icon]) => (
-          <article className="metric" key={label}>
-            {icon}
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </article>
-        ))}
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="eyebrow">Food Delivery Web Application</p>
+          <h1>Fresh meals, smooth ordering, and menu control in one MERN app.</h1>
+          <p>Browse chef-picked dishes, manage food records securely, and keep a persistent cart ready for checkout workflows.</p>
+          <div className="hero-actions">
+            <button className="primary" onClick={() => setView("menu")}>View Menu</button>
+            <button className="secondary" onClick={() => requireLogin("add")}>Add Food</button>
+          </div>
+        </div>
       </section>
-      <section className="panel">
-        <h2>Next tasks</h2>
-        <TaskList tasks={tasks.slice(0, 5)} onStatusChange={() => {}} readonly />
+      <section className="section">
+        <div className="section-title">
+          <p className="eyebrow">Popular now</p>
+          <h2>Featured dishes</h2>
+        </div>
+        <div className="food-grid">
+          {featured.map((food) => <FoodCard key={food._id} food={food} addToCart={addToCart} compact />)}
+        </div>
       </section>
     </>
   );
 }
 
-function Projects({ isAdmin, projects, users, form, setForm, createProject, deleteProject }) {
+function Auth({ title, mode, form, setForm, onSubmit, loading }) {
   return (
-    <div className="two-column">
-      {isAdmin && (
-        <section className="panel">
-          <h2><Plus size={18} /> New project</h2>
-          <form onSubmit={createProject} className="stack">
-            <label>Name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
-            <label>Description<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
-            <label>
-              Members
-              <select multiple value={form.members} onChange={(event) => setForm({ ...form, members: [...event.target.selectedOptions].map((option) => option.value) })}>
-                {users.map((member) => <option key={member._id} value={member._id}>{member.name} ({member.role})</option>)}
-              </select>
-            </label>
-            <button className="primary">Create project</button>
-          </form>
-        </section>
-      )}
+    <section className="auth-shell">
+      <form className="panel form-panel" onSubmit={(event) => onSubmit(mode, event)}>
+        <p className="eyebrow">Secure access</p>
+        <h1>{title}</h1>
+        {mode === "register" && (
+          <label>Name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
+        )}
+        <label>Email<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></label>
+        <label>Password<input type="password" minLength="6" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required /></label>
+        <button className="primary" disabled={loading}>{loading ? "Please wait..." : title}</button>
+      </form>
+    </section>
+  );
+}
 
-      <section className="panel wide">
-        <h2>Project list</h2>
-        <div className="list">
-          {projects.map((project) => (
-            <article className="item" key={project._id}>
+function Menu({ foods, addToCart, editFood, deleteFood, user }) {
+  return (
+    <section className="section">
+      <div className="section-title">
+        <p className="eyebrow">Menu</p>
+        <h1>Explore food items</h1>
+      </div>
+      <div className="food-grid">
+        {foods.map((food) => (
+          <FoodCard key={food._id} food={food} addToCart={addToCart} editFood={editFood} deleteFood={deleteFood} user={user} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function FoodCard({ food, addToCart, editFood, deleteFood, user, compact = false }) {
+  return (
+    <article className="food-card">
+      <img src={food.image} alt={food.name} />
+      <div className="food-body">
+        <span className="category">{food.category}</span>
+        <h3>{food.name}</h3>
+        <p>{food.description}</p>
+        <div className="card-footer">
+          <strong>{currency(food.price)}</strong>
+          <button className="green" onClick={() => addToCart(food)}><ShoppingCart size={17} /> Add</button>
+        </div>
+        {!compact && user && (
+          <div className="admin-actions">
+            <button className="blue" onClick={() => editFood(food)}><Edit3 size={16} /> Edit</button>
+            <button className="red" onClick={() => deleteFood(food._id)}><Trash2 size={16} /> Delete</button>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function FoodForm({ foodForm, setFoodForm, onSubmit, editing }) {
+  return (
+    <section className="auth-shell">
+      <form className="panel form-panel large" onSubmit={onSubmit}>
+        <p className="eyebrow">Protected page</p>
+        <h1>{editing ? "Edit food item" : "Add food item"}</h1>
+        <label>Food Name<input value={foodForm.name} onChange={(event) => setFoodForm({ ...foodForm, name: event.target.value })} required /></label>
+        <label>Description<textarea value={foodForm.description} onChange={(event) => setFoodForm({ ...foodForm, description: event.target.value })} required /></label>
+        <div className="form-row">
+          <label>Price<input type="number" min="0" value={foodForm.price} onChange={(event) => setFoodForm({ ...foodForm, price: event.target.value })} required /></label>
+          <label>Category<input value={foodForm.category} onChange={(event) => setFoodForm({ ...foodForm, category: event.target.value })} required /></label>
+        </div>
+        <label>Image URL<input type="url" value={foodForm.image} onChange={(event) => setFoodForm({ ...foodForm, image: event.target.value })} required /></label>
+        <button className="primary">{editing ? "Update food" : "Add food"}</button>
+      </form>
+    </section>
+  );
+}
+
+function Cart({ items, total, changeQuantity, remove, clear }) {
+  return (
+    <section className="section cart-section">
+      <div className="section-title">
+        <p className="eyebrow">Cart</p>
+        <h1>Your order</h1>
+      </div>
+      <div className="cart-layout">
+        <div className="cart-list">
+          {items.map((item) => (
+            <article className="cart-item" key={item._id}>
+              <img src={item.image} alt={item.name} />
               <div>
-                <h3>{project.name}</h3>
-                <p>{project.description || "No description"}</p>
-                <span><UsersRound size={14} /> {project.members?.length || 0} members</span>
+                <h3>{item.name}</h3>
+                <p>{currency(item.price)}</p>
               </div>
-              {isAdmin && <button className="danger" onClick={() => deleteProject(project._id)}>Delete</button>}
+              <div className="quantity">
+                <button onClick={() => changeQuantity(item._id, -1)}><Minus size={16} /></button>
+                <strong>{item.quantity}</strong>
+                <button onClick={() => changeQuantity(item._id, 1)}><CirclePlus size={16} /></button>
+              </div>
+              <button className="red icon" onClick={() => remove(item._id)}><Trash2 size={16} /></button>
             </article>
           ))}
-          {!projects.length && <p className="empty">No projects yet.</p>}
+          {!items.length && <p className="empty">Your cart is empty.</p>}
         </div>
-      </section>
-    </div>
-  );
-}
-
-function Tasks({ isAdmin, tasks, users, projects, form, setForm, filters, setFilters, createTask, updateTaskStatus, deleteTask }) {
-  return (
-    <div className="two-column">
-      {isAdmin && (
-        <section className="panel">
-          <h2><Plus size={18} /> New task</h2>
-          <form onSubmit={createTask} className="stack">
-            <label>Title<input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} required /></label>
-            <label>Description<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
-            <label>
-              Project
-              <select value={form.project} onChange={(event) => setForm({ ...form, project: event.target.value })} required>
-                <option value="">Select project</option>
-                {projects.map((project) => <option key={project._id} value={project._id}>{project.name}</option>)}
-              </select>
-            </label>
-            <label>
-              Assignee
-              <select value={form.assignedTo} onChange={(event) => setForm({ ...form, assignedTo: event.target.value })} required>
-                <option value="">Select member</option>
-                {users.map((member) => <option key={member._id} value={member._id}>{member.name}</option>)}
-              </select>
-            </label>
-            <div className="form-row">
-              <label>Priority<select value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-              <label>Due date<input type="date" value={form.dueDate} onChange={(event) => setForm({ ...form, dueDate: event.target.value })} required /></label>
-            </div>
-            <button className="primary">Create task</button>
-          </form>
-        </section>
-      )}
-
-      <section className="panel wide">
-        <h2>Task board</h2>
-        <div className="filters">
-          <select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}>
-            <option value="">All statuses</option>
-            <option value="pending">Pending</option>
-            <option value="in-progress">In progress</option>
-            <option value="completed">Completed</option>
-          </select>
-          <select value={filters.project} onChange={(event) => setFilters({ ...filters, project: event.target.value })}>
-            <option value="">All projects</option>
-            {projects.map((project) => <option key={project._id} value={project._id}>{project.name}</option>)}
-          </select>
-          {isAdmin && (
-            <select value={filters.assignedTo} onChange={(event) => setFilters({ ...filters, assignedTo: event.target.value })}>
-              <option value="">All assignees</option>
-              {users.map((member) => <option key={member._id} value={member._id}>{member.name}</option>)}
-            </select>
-          )}
-          <label className="checkbox"><input type="checkbox" checked={filters.overdue} onChange={(event) => setFilters({ ...filters, overdue: event.target.checked })} />Overdue</label>
-        </div>
-        <TaskList tasks={tasks} isAdmin={isAdmin} onStatusChange={updateTaskStatus} onDelete={deleteTask} />
-      </section>
-    </div>
-  );
-}
-
-function TaskList({ tasks, isAdmin, onStatusChange, onDelete, readonly = false }) {
-  return (
-    <div className="list">
-      {tasks.map((task) => (
-        <article className={`item task ${isOverdue(task) ? "overdue" : ""}`} key={task._id}>
-          <div>
-            <h3>{task.title}</h3>
-            <p>{task.description || "No description"}</p>
-            <div className="meta">
-              <span>{task.project?.name || "Project"}</span>
-              <span>{task.assignedTo?.name || "Assignee"}</span>
-              <span>{formatDate(task.dueDate)}</span>
-              <span className={`pill ${task.priority}`}>{task.priority}</span>
-            </div>
-          </div>
-          {!readonly && (
-            <div className="task-actions">
-              <select value={task.status} onChange={(event) => onStatusChange(task, event.target.value)}>
-                <option value="pending">Pending</option>
-                <option value="in-progress">In progress</option>
-                <option value="completed">Completed</option>
-              </select>
-              {isAdmin && <button className="danger" onClick={() => onDelete(task._id)}>Delete</button>}
-            </div>
-          )}
-        </article>
-      ))}
-      {!tasks.length && <p className="empty">No tasks found.</p>}
-    </div>
+        <aside className="panel summary">
+          <BadgeIndianRupee size={28} />
+          <span>Total Price</span>
+          <strong>{currency(total)}</strong>
+          <button className="red" onClick={clear} disabled={!items.length}>Clear Cart</button>
+        </aside>
+      </div>
+    </section>
   );
 }

@@ -6,10 +6,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { connectDB } from "./config/db.js";
 import authRoutes from "./routes/auth.js";
-import dashboardRoutes from "./routes/dashboard.js";
-import projectRoutes from "./routes/projects.js";
-import taskRoutes from "./routes/tasks.js";
-import userRoutes from "./routes/users.js";
+import foodRoutes from "./routes/foods.js";
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -21,20 +18,17 @@ app.use(express.json());
 app.use(morgan("dev"));
 
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok" });
+  res.json({ success: true, status: "ok" });
 });
 
 app.use("/api/auth", authRoutes);
-app.use("/api/users", userRoutes);
-app.use("/api/projects", projectRoutes);
-app.use("/api/tasks", taskRoutes);
-app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/foods", foodRoutes);
 
 const clientDist = path.resolve(__dirname, "../../client/dist");
 app.use(express.static(clientDist));
 app.get(/.*/, (req, res) => {
   if (req.path.startsWith("/api")) {
-    return res.status(404).json({ message: "API route not found" });
+    return res.status(404).json({ success: false, message: "API route not found" });
   }
 
   res.sendFile(path.join(clientDist, "index.html"));
@@ -42,7 +36,7 @@ app.get(/.*/, (req, res) => {
 
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(500).json({ message: "Server error" });
+  res.status(500).json({ success: false, message: "Server error" });
 });
 
 connectDB()

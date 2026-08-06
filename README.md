@@ -1,23 +1,22 @@
-# Team Task Manager
+# Food Delivery Web Application
 
-A full-stack MERN application for creating projects, assigning tasks, tracking progress, and managing role-based access for Admin and Member users.
+A full-stack MERN Food Delivery application where users can register, log in with JWT authentication, browse food items, manage menu records, and persist a shopping cart in localStorage.
 
 ## Features
 
-- Signup and login with JWT authentication.
-- Admin and Member roles.
-- Admins can create, update, and delete projects and tasks.
-- Members can view assigned work and update their own task status.
-- Dashboard with project count, task count, status counts, overdue count, and upcoming tasks.
-- Task filtering by status, project, assignee, and overdue state.
-- MongoDB data models with relationships between users, projects, and tasks.
-- Railway-ready production configuration.
+- User registration and login with JWT authentication.
+- Password hashing with bcryptjs and protected food create/update/delete routes.
+- Food CRUD APIs for name, description, price, category, and image URL.
+- Responsive React UI with Home, Menu, Add/Edit Food, Cart, Login, and Register views.
+- Cart context-style state management with add, remove, increase, decrease, clear, totals, and localStorage persistence.
+- Axios-style API helper that automatically sends `Authorization: Bearer TOKEN`.
+- Demo fallback menu so the frontend remains reviewable before MongoDB is connected.
 
 ## Tech Stack
 
 - Frontend: React, Vite, CSS, lucide-react
-- Backend: Node.js, Express, MongoDB, Mongoose, JWT, bcrypt
-- Deployment target: Railway
+- Backend: Node.js, Express, MongoDB, Mongoose, JWT, bcryptjs, dotenv, cors
+- Tooling: Playwright demo recorder, Git, GitHub
 
 ## Local Setup
 
@@ -31,8 +30,8 @@ Create `server/.env` from `server/.env.example`:
 
 ```env
 PORT=5000
-MONGO_URI=your-mongodb-connection-string
-JWT_SECRET=replace-with-a-long-random-secret
+MONGO_URI=mongodb://127.0.0.1:27017/fooddeliverydb
+JWT_SECRET=mysecretkey123
 CLIENT_URL=http://localhost:5173
 ```
 
@@ -52,65 +51,31 @@ Frontend: `http://localhost:5173`
 
 Backend health check: `http://localhost:5000/api/health`
 
-## Demo Credentials
-
-This app allows role selection during signup for assessment/demo use.
-
-Recommended demo setup:
-
-- Create one Admin account from the signup page.
-- Create one Member account from the signup page.
-- Log in as Admin, create a project, assign the Member, and create tasks for that Member.
-- Log in as Member to update assigned task statuses.
-
 ## API Overview
 
 Base path: `/api`
 
 | Method | Endpoint | Access |
 | --- | --- | --- |
-| POST | `/auth/signup` | Public |
+| POST | `/auth/register` | Public |
 | POST | `/auth/login` | Public |
 | GET | `/auth/me` | Authenticated |
-| GET | `/users` | Admin |
-| GET | `/projects` | Authenticated |
-| POST | `/projects` | Admin |
-| GET | `/projects/:id` | Authenticated |
-| PUT | `/projects/:id` | Admin |
-| DELETE | `/projects/:id` | Admin |
-| GET | `/tasks` | Authenticated |
-| POST | `/tasks` | Admin |
-| GET | `/tasks/:id` | Authenticated |
-| PUT | `/tasks/:id` | Admin or assigned Member for status only |
-| DELETE | `/tasks/:id` | Admin |
-| GET | `/dashboard` | Authenticated |
+| GET | `/foods` | Public |
+| POST | `/foods` | Authenticated |
+| GET | `/foods/:id` | Public |
+| PUT | `/foods/:id` | Authenticated |
+| DELETE | `/foods/:id` | Authenticated |
 
-## Railway Deployment
+## Demo Assets
 
-You can deploy as one Railway service from the repository root.
+- Demo video: `demo-video/food-delivery-demo.webm`
+- Project report: `PROJECT_REPORT.md`
 
-1. Create a MongoDB Atlas database or Railway MongoDB plugin.
-2. Add these Railway environment variables:
-   - `MONGO_URI`
-   - `JWT_SECRET`
-   - `CLIENT_URL` set to your Railway app URL after deployment
-3. Use the root build command:
+## Production Build
 
 ```bash
 npm run build
-```
-
-4. Use the root start command:
-
-```bash
 npm start
 ```
 
-The server serves the built React app from `client/dist` in production.
-
-## Submission Checklist
-
-- Live Application URL from Railway.
-- GitHub repository link.
-- README file.
-- 2-5 minute demo video showing Admin and Member workflows.
+The server serves the compiled React app from `client/dist` in production.
