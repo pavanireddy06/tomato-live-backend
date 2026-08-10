@@ -6,14 +6,17 @@ The project implements a MERN stack Food Delivery web application. It allows use
 
 ## Implemented Scope
 
-- React frontend with Home, Menu, Login, Register, Add/Edit Food, and Cart views.
+- React frontend with Home, Menu, Login, Register, Add/Edit Food, Cart, Profile, and Orders views.
 - JWT authentication stored in localStorage.
-- Protected Add Food, Edit Food, and Delete Food actions.
-- Express backend with `/api/auth` and `/api/foods` route groups.
-- MongoDB models for users and food items.
+- User/admin roles with protected admin-only Add Food, Edit Food, Delete Food, coupon creation, and order-status actions.
+- Express backend with `/api/auth`, `/api/foods`, `/api/coupons`, `/api/orders`, and `/api/payments` route groups.
+- MongoDB models for users, food items, coupons, and orders.
 - bcryptjs password hashing and JWT validation middleware.
 - Responsive UI for desktop, tablet, and mobile.
 - Cart operations: add to cart, increase quantity, decrease quantity, remove item, clear cart, and total price calculation.
+- Food search, category filtering, reviews, ratings, and Cloudinary image metadata fields.
+- Profile management with phone number, delivery address, and email verification state.
+- Coupon validation and order placement with Stripe/Razorpay-ready demo payment intent flow.
 - Demo fallback food data so reviewers can inspect the UI before connecting MongoDB.
 
 ## Architecture
@@ -36,18 +39,50 @@ Food:
 - `price`
 - `category`
 - `image`
+- `imagePublicId`
+- `reviews`
+- `averageRating`
+- `reviewCount`
 - timestamps
+
+Order:
+
+- `user`
+- `items`
+- `deliveryAddress`
+- `paymentProvider`
+- `paymentStatus`
+- `status`
+- `couponCode`
+- `subtotal`
+- `discount`
+- `total`
+
+Coupon:
+
+- `code`
+- `discountPercent`
+- `active`
 
 ## API Summary
 
 - `POST /api/auth/register`: creates a user after validation and duplicate-email checks.
 - `POST /api/auth/login`: validates credentials and returns a JWT.
 - `GET /api/auth/me`: returns the authenticated user.
+- `PUT /api/auth/profile`: updates user profile and delivery address.
+- `POST /api/auth/verify-email`: marks email as verified for the demo workflow.
 - `POST /api/foods`: creates a food item, protected by JWT.
 - `GET /api/foods`: returns all food items.
 - `GET /api/foods/:id`: returns one food item.
 - `PUT /api/foods/:id`: updates a food item, protected by JWT.
 - `DELETE /api/foods/:id`: deletes a food item, protected by JWT.
+- `POST /api/foods/:id/reviews`: saves a customer rating and review.
+- `POST /api/coupons/validate`: validates a coupon and returns the discount.
+- `POST /api/orders`: places an order.
+- `GET /api/orders/my`: returns user order history.
+- `GET /api/orders`: returns all orders for admins.
+- `PUT /api/orders/:id/status`: updates order status for admins.
+- `POST /api/payments/intent`: returns a demo Stripe/Razorpay payment intent response.
 
 ## Verification
 

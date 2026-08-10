@@ -309,7 +309,8 @@ label {
 }
 
 input,
-textarea {
+textarea,
+select {
   width: 100%;
   min-height: 44px;
   border: 1px solid #cbd5df;
@@ -329,6 +330,102 @@ textarea {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(180px, 280px);
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.toolbar label {
+  align-items: center;
+  grid-template-columns: auto 1fr;
+}
+
+.toolbar label select,
+.toolbar label input {
+  grid-column: 1 / -1;
+}
+
+.rating,
+.status-row,
+.coupon-row,
+.review-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rating {
+  color: #8a5a00;
+  font-weight: 900;
+}
+
+.small {
+  min-height: 34px;
+  padding: 7px 10px;
+  font-size: 0.88rem;
+}
+
+.review-row {
+  flex-wrap: wrap;
+  border-top: 1px solid #edf0f4;
+  padding-top: 10px;
+}
+
+.review-row select {
+  width: 110px;
+}
+
+.review-row input {
+  flex: 1;
+  min-width: 150px;
+}
+
+.status-row {
+  justify-content: space-between;
+  border: 1px solid #e1e6ee;
+  border-radius: 8px;
+  padding: 10px;
+  background: #f8fafc;
+  font-weight: 900;
+}
+
+.coupon-row {
+  align-items: stretch;
+}
+
+.coupon-row svg {
+  align-self: center;
+}
+
+.order-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.order-card {
+  display: grid;
+  gap: 10px;
+}
+
+.order-card div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.order-card span {
+  border-radius: 999px;
+  padding: 4px 9px;
+  color: #1f2933;
+  background: #edf2f7;
+  font-weight: 900;
+  text-transform: capitalize;
 }
 
 .cart-layout {
@@ -425,7 +522,8 @@ textarea {
 
   .food-grid,
   .cart-layout,
-  .form-row {
+  .form-row,
+  .toolbar {
     grid-template-columns: 1fr;
   }
 

@@ -22,6 +22,30 @@ const userSchema = new mongoose.Schema(
       minlength: 6,
       select: false
     },
+    role: {
+      type: String,
+      enum: ["user", "admin"],
+      default: "user"
+    },
+    phone: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+    address: {
+      line1: { type: String, trim: true, default: "" },
+      city: { type: String, trim: true, default: "" },
+      state: { type: String, trim: true, default: "" },
+      pincode: { type: String, trim: true, default: "" }
+    },
+    emailVerified: {
+      type: Boolean,
+      default: false
+    },
+    emailVerificationToken: {
+      type: String,
+      select: false
+    },
   },
   { timestamps: true }
 );

@@ -26,7 +26,7 @@ export async function protect(req, res, next) {
 
 export function requireAdmin(req, res, next) {
   if (req.user?.role !== "admin") {
-    return res.status(403).json({ message: "Admin access required" });
+    return res.status(403).json({ success: false, message: "Admin access required" });
   }
 
   next();

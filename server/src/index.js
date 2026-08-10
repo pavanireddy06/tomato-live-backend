@@ -6,7 +6,10 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { connectDB } from "./config/db.js";
 import authRoutes from "./routes/auth.js";
+import couponRoutes from "./routes/coupons.js";
 import foodRoutes from "./routes/foods.js";
+import orderRoutes from "./routes/orders.js";
+import paymentRoutes from "./routes/payments.js";
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -23,6 +26,9 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/foods", foodRoutes);
+app.use("/api/coupons", couponRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/payments", paymentRoutes);
 
 const clientDist = path.resolve(__dirname, "../../client/dist");
 app.use(express.static(clientDist));
