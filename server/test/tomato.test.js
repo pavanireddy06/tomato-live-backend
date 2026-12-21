@@ -6,6 +6,7 @@ import test from "node:test";
 process.env.ENABLE_EVAL_HOOKS = "true";
 process.env.JWT_SECRET = "integration-test-only-secret";
 process.env.WEBHOOK_SECRET = "whsec_aiopen_r2_test";
+process.env.OFFER_TIMEOUT_MS = "100";
 const { default: app } = await import("../src/index.js");
 
 test("payment gate and parallel rider acceptance assign an order once", async (t) => {
@@ -63,4 +64,24 @@ test("payment gate and parallel rider acceptance assign an order once", async (t
   const firstEvent = await reader.read();
   await reader.cancel();
   assert.match(new TextDecoder().decode(firstEvent.value), /event: order/);
+});
+
+test("expired dispatch offer advances to the next rider without polling", async (t) => {
+  const server = createServer(app);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  const call = (path, options = {}) => fetch(`${base}${path}`, options);
+  const actors = await (await call("/eval/actors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ riders: 2, restaurants: 1, customers: 1, near: { lat: 12.97, lng: 77.59 }, rider_capacity: 1 }) })).json();
+  const customer = actors.customers[0];
+  const order = await (await call("/orders", { method: "POST", headers: { Authorization: `Bearer ${customer.token}`, "Idempotency-Key": "timeout-test", "Content-Type": "application/json" }, body: JSON.stringify({ restaurant_id: actors.restaurants[0].id, items: [{ name: "Meal", quantity: 1 }], total: 100, location: { lat: 12.97, lng: 77.59 } }) })).json();
+  const body = JSON.stringify({ id: "timeout-payment", type: "payment.succeeded", data: { order_id: order.id, amount: 100 } });
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = crypto.createHmac("sha256", process.env.WEBHOOK_SECRET).update(`${timestamp}.${body}`).digest("hex");
+  assert.equal((await call("/payments/webhook", { method: "POST", headers: { "X-Signature": `t=${timestamp},v1=${signature}`, "Content-Type": "application/json" }, body })).status, 200);
+  const restaurantAuth = { Authorization: `Bearer ${actors.restaurants[0].token}`, "Content-Type": "application/json" };
+  for (const status of ["ACCEPTED", "READY"]) assert.equal((await call(`/orders/${order.id}/status`, { method: "POST", headers: restaurantAuth, body: JSON.stringify({ status }) })).status, 200);
+  assert.equal((await (await call("/riders/rider-1/offers", { headers: { Authorization: `Bearer ${actors.riders[0].token}` } })).json()).offers.length, 1);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal((await (await call("/riders/rider-2/offers", { headers: { Authorization: `Bearer ${actors.riders[1].token}` } })).json()).offers.length, 1);
 });

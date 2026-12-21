@@ -11,6 +11,7 @@ const idempotency = new Map();
 const offers = new Map();
 const paymentEvents = new Set();
 const dispatchQueue = [];
+const offerTimeoutMs = Number(process.env.OFFER_TIMEOUT_MS) || 30_000;
 let dispatchWorkerRunning = false;
 const auth = (role) => (req, res, next) => {
   try {
@@ -29,6 +30,8 @@ const auth = (role) => (req, res, next) => {
 const actors = { riders: [], restaurants: [], customers: [] };
 const dist = (a,b) => { const dx=(a.lat-b.lat)*111, dy=(a.lng-b.lng)*85; return Math.hypot(dx,dy); };
 const supportLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: (req,res) => res.status(429).json({ error: "rate_limited", message: "Please wait before asking again" }) });
+// Broad API protection leaves room for the supplied 100-rider/200-order simulator.
+router.use(rateLimit({ windowMs: 60_000, limit: 1200, standardHeaders: "draft-7", legacyHeaders: false, handler: (req,res) => res.status(429).json({ error: "rate_limited", message: "Too many API requests; retry shortly" }) }));
 
 router.post("/eval/actors", (req,res) => {
   if (process.env.ENABLE_EVAL_HOOKS !== "true") return res.status(404).json({ error:"not_found" });
@@ -64,7 +67,7 @@ router.post("/orders/:id/status", auth(), (req,res)=>{
   if(status==="DELIVERED"&&o.rider_id){const assigned=actors.riders.find(r=>r.id===o.rider_id);if(assigned)assigned.activeOrders=Math.max(0,assigned.activeOrders-1);}
   res.json(o);
 });
-function dispatch(o,excluded=new Set()){ const pendingFor=(id)=>[...offers.values()].filter(x=>x.rider_id===id&&x.expires_at>Date.now()).length; const rider=[...actors.riders].filter(r=>Date.now()-r.updatedAt<60000&&r.activeOrders+pendingFor(r.id)<r.capacity&&dist(r.location,o.location)<=15&&!excluded.has(r.id)).sort((a,b)=>dist(a.location,o.location)-dist(b.location,o.location))[0]; if(rider){const offer={offer_id:crypto.randomUUID(),order_id:o.id,rider_id:rider.id,expires_at:Date.now()+30000};offers.set(offer.offer_id,offer);o.offer=offer;const timer=setTimeout(()=>{if(offers.get(offer.offer_id)!==offer)return;offers.delete(offer.offer_id);if(o.offer?.offer_id===offer.offer_id)o.offer=null;if(o.status==="READY"&&!o.rider_id)dispatch(o,new Set([...excluded,rider.id]));},30000);timer.unref?.();} }
+function dispatch(o,excluded=new Set()){ const pendingFor=(id)=>[...offers.values()].filter(x=>x.rider_id===id&&x.expires_at>Date.now()).length; const rider=[...actors.riders].filter(r=>Date.now()-r.updatedAt<60000&&r.activeOrders+pendingFor(r.id)<r.capacity&&dist(r.location,o.location)<=15&&!excluded.has(r.id)).sort((a,b)=>dist(a.location,o.location)-dist(b.location,o.location))[0]; if(rider){const offer={offer_id:crypto.randomUUID(),order_id:o.id,rider_id:rider.id,expires_at:Date.now()+offerTimeoutMs};offers.set(offer.offer_id,offer);o.offer=offer;const timer=setTimeout(()=>{if(offers.get(offer.offer_id)!==offer)return;offers.delete(offer.offer_id);if(o.offer?.offer_id===offer.offer_id)o.offer=null;if(o.status==="READY"&&!o.rider_id)dispatch(o,new Set([...excluded,rider.id]));},offerTimeoutMs);timer.unref?.();} }
 function enqueueDispatch(orderId){dispatchQueue.push(orderId);const work=new Promise(resolve=>setTimeout(resolve,0)).then(()=>{if(dispatchWorkerRunning)return;dispatchWorkerRunning=true;try{while(dispatchQueue.length){const id=dispatchQueue.shift();const order=orders.get(id);if(order?.status==="READY"&&!order.rider_id&&!order.offer)dispatch(order);}}finally{dispatchWorkerRunning=false;}});if(process.env.VERCEL){try{waitUntil(work);}catch{void work;}}else{void work;}}
 router.get("/riders/:id/offers",auth("rider"),(req,res)=>{if(req.params.id!==req.actor.id)return res.status(403).json({error:"forbidden",message:"Rider token does not match path id"});for(const of of [...offers.values()])if(of.rider_id===req.actor.id&&Date.now()>of.expires_at){offers.delete(of.offer_id);const order=orders.get(of.order_id);if(order?.status==="READY"&&!order.rider_id){order.offer=null;enqueueDispatch(order.id);}}res.json({offers:[...offers.values()].filter(o=>o.rider_id===req.actor.id).map(({offer_id,order_id})=>({offer_id,order_id}))});});
 router.post("/riders/:id/offers/:offerId/accept",auth("rider"),(req,res)=>{if(req.params.id!==req.actor.id)return res.status(403).json({error:"forbidden",message:"Rider token does not match path id"});const of=offers.get(req.params.offerId);if(!of||of.rider_id!==req.actor.id)return res.status(409).json({error:"offer_expired",message:"Offer is unavailable"});const o=orders.get(of.order_id);if(!o||Date.now()>of.expires_at||o.status!=="READY"||o.rider_id||req.actor.activeOrders>=req.actor.capacity){offers.delete(of.offer_id);if(o)enqueueDispatch(o.id);return res.status(409).json({error:"offer_expired",message:"Offer expired or order was already assigned"});}o.rider_id=req.actor.id;req.actor.activeOrders+=1;offers.delete(of.offer_id);res.json(o);});
