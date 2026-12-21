@@ -27,12 +27,14 @@ app.get("/api/health", (req, res) => {
   res.json({ success: true, status: "ok" });
 });
 
+// The challenge contract reuses /api/orders and /api/payments/webhook, so it
+// must be mounted before the legacy food-delivery routes.
+app.use("/api", tomatoRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/foods", foodRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
-app.use("/api", tomatoRoutes);
 
 const clientDist = path.resolve(__dirname, "../../client/dist");
 app.use(express.static(clientDist));
