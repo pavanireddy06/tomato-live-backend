@@ -55,7 +55,11 @@ const start = async () => {
   await connectDB();
     app.listen(port, () => console.log(`Server running on port ${port}`));
 };
-start().catch((error) => {
+if (!process.env.VERCEL) {
+  start().catch((error) => {
     console.error(error.message);
     process.exit(1);
-});
+  });
+}
+
+export default app;
