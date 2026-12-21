@@ -1,10 +1,13 @@
 # Food Delivery Web Application
 
+> This repository also contains the **Tomato Live** Round 2 backend challenge implementation. The challenge API contract is documented below; its architecture and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
 A full-stack MERN Food Delivery application where users can register, log in with JWT authentication, browse food items, manage menu records, and persist a shopping cart in localStorage.
 
 ## Features
 
 - User registration and login with JWT authentication.
+- Public GitHub Pages demo supports login/register with any Gmail address and a 6+ character password.
 - User/admin roles with admin-only food create/update/delete routes.
 - Password hashing with bcryptjs and JWT-protected account, order, coupon, and review routes.
 - Food CRUD APIs for name, description, price, category, image URL, and Cloudinary public ID.
@@ -16,6 +19,7 @@ A full-stack MERN Food Delivery application where users can register, log in wit
 - Demo payment intent endpoint for Stripe/Razorpay integration readiness.
 - Axios-style API helper that automatically sends `Authorization: Bearer TOKEN`.
 - Demo fallback menu so the frontend remains reviewable before MongoDB is connected.
+- Browser localStorage fallback lets signed-in demo users add their own food items on the hosted page.
 
 ## Tech Stack
 
@@ -94,3 +98,47 @@ npm start
 ```
 
 The server serves the compiled React app from `client/dist` in production.
+
+## Tomato Live challenge API
+
+### Deployment
+
+- GitHub: https://github.com/pavanireddy06/tomato-live-backend (branch `codex/tomato-live-backend`)
+- Live Vercel app: https://tomato-live-backend.vercel.app
+- Vercel builds the Vite frontend and exposes the Express API through `api/[...path].js`.
+- Local API-only mode: set `TOMATO_DEMO=true`; set `ENABLE_EVAL_HOOKS=true` to expose the evaluator actor setup endpoint. Set `WEBHOOK_SECRET` in the host environment for signed payment events.
+
+### Required endpoints
+
+All endpoints below are under `/api` and return JSON errors with `error` and `message` fields.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | `/eval/actors` | Evaluation hook; returns rider, restaurant, and customer IDs and bearer tokens when enabled. |
+| POST | `/orders` | Creates an order with a customer token and required `Idempotency-Key` header. |
+| POST | `/orders/:id/status` | Restaurant status update with legal transition checks. READY triggers rider dispatch. |
+| POST | `/riders/:id/location` | Validates and records rider latitude and longitude. |
+| GET | `/riders/:id/offers` | Lists outstanding offers for the authenticated rider. |
+| POST | `/riders/:id/offers/:offerId/accept` | Accepts a rider offer before its 30-second timeout. |
+| GET | `/orders/:id` | Returns the order record. |
+| GET | `/orders/:id/track` | Sends an SSE order snapshot. |
+| POST | `/payments/webhook` | Verifies the `X-Signature` HMAC and processes payment success idempotently. |
+| POST | `/support/ask` | Answers order status and delay questions from stored order data. |
+
+### Request examples
+
+Create an order using the customer token returned by `/eval/actors`:
+
+```sh
+curl -X POST https://tomato-live-backend.vercel.app/api/orders \
+  -H "Authorization: Bearer CUSTOMER_TOKEN" \
+  -H "Idempotency-Key: order-demo-001" \
+  -H "Content-Type: application/json" \
+  -d '{"restaurant_id":"restaurant-1","items":[{"name":"Tomato rice","quantity":1}],"total":240,"location":{"lat":12.9716,"lng":77.5946}}'
+```
+
+### Feature status
+
+- Implemented: role-token authentication, input checks, idempotent order creation, legal status transitions, stale rider exclusion, nearest rider offer, offer expiry, location pings, tracking snapshot, signed payment webhook, and order-grounded support responses.
+- Demo limitation: state is in memory. Vercel may restart or run multiple function instances, so data does not persist reliably and parallel dispatch is not production-safe. See [ARCHITECTURE.md](ARCHITECTURE.md) for the production storage design.
+- Evaluator setup: `/api/eval/actors` is hidden unless `ENABLE_EVAL_HOOKS=true` is set in the deployment environment.

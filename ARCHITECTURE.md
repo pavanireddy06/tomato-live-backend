@@ -1,26 +1,39 @@
-# Tomato Live backend
+# Tomato Live architecture
 
-The `/api` routes in `server/src/routes/tomato.js` provide the Round 2 challenge contract. The existing food delivery application remains available under its original routes. Demo mode stores runtime data in memory and is intended for a single process; use `TOMATO_DEMO=true` to start without MongoDB.
+Tomato Live is a small Express API mounted at `/api`, deployed as a Vercel Node function alongside the existing Vite client. Business logic lives in `server/src/routes/tomato.js`; the rest of the food-delivery app remains in its existing route modules.
 
-## Run
+```mermaid
+flowchart LR
+  Client[Customer, restaurant, rider clients] -->|HTTPS JSON| API[Express API]
+  API --> Auth[Role token middleware]
+  Auth --> Orders[Order state machine]
+  Orders --> Dispatch[Nearest rider offer queue]
+  Riders[Rider location pings] --> Dispatch
+  Orders --> Track[SSE tracking snapshot]
+  Provider[Payment provider] -->|HMAC signed webhook| API
+  Support[Support ask] --> Orders
+```
+
+## Data model
+
+An order has `id`, `customer_id`, `restaurant_id`, `items`, `total`, `location`, `status`, optional `rider_id`, and `payment_status`. Actors have an id, role, bearer token, capacity, current coordinates, and last-seen timestamp. Dispatch offers have an id, order id, rider id, and 30-second expiry. Idempotency keys map to the original order response.
+
+## Status and dispatch
+
+Legal transitions are `PLACED → ACCEPTED → READY → PICKED_UP → DELIVERED`; cancellation is allowed before pickup. Moving to READY offers the order to the nearest rider seen within 60 seconds. An offer can be accepted once before its 30-second expiry. The rider capacity is captured from the actor setup hook; the demo dispatcher keeps one offer per order.
+
+## Trade-offs and limits
+
+The challenge implementation stores actors, orders, offers, and idempotency keys in process memory so it can run without external services. That is suitable for a single-instance walkthrough, but Vercel functions can be recycled or run concurrently, so it is not durable or race-safe in production. A production deployment should move order state and idempotency into a transactional database, use Redis GEO for rider discovery and atomic offer claims, and publish tracking events through a shared event bus. Payment webhook verification uses HMAC-SHA256 over `<timestamp>.<raw request body>` with a five-minute timestamp window.
+
+## Run locally
 
 ```sh
 cd server
 npm install
-TOMATO_DEMO=true ENABLE_EVAL_HOOKS=true npm start
+$env:TOMATO_DEMO="true"
+$env:ENABLE_EVAL_HOOKS="true"
+npm start
 ```
 
-Set `WEBHOOK_SECRET` for deployments (default test hook secret: `whsec_aiopen_r2_test`). Set `ENABLE_EVAL_HOOKS=true` only where the evaluator needs `/api/eval/actors`.
-
-## Contract
-
-- `POST /api/eval/actors` (evaluation hook): creates role tokens.
-- `POST /api/orders` with a customer bearer token and `Idempotency-Key`.
-- `POST /api/orders/:id/status` with a restaurant token; legal states are `PLACED → ACCEPTED → READY → PICKED_UP → DELIVERED`, with cancellation before pickup.
-- `POST /api/riders/:id/location` accepts `{lat,lng}`; locations older than 60 seconds are excluded from dispatch.
-- `GET /api/riders/:id/offers`; `POST /api/riders/:id/offers/:offerId/accept` accepts an offer for 30 seconds.
-- `GET /api/orders/:id`; `GET /api/orders/:id/track` emits a Server Sent Event snapshot.
-- `POST /api/payments/webhook` verifies `X-Signature: t=<unix seconds>,v1=<HMAC-SHA256>` over `<timestamp>.<raw body>` and tolerates retries.
-- `POST /api/support/ask` takes `{order_id,question}` and uses stored order state.
-
-Errors use `{error,message}`. The in-memory demo mode is not a multi-instance production datastore; replace its maps with Redis and a transactional database for production scale.
+The actor setup route is hidden unless `ENABLE_EVAL_HOOKS=true`. Set `WEBHOOK_SECRET` to a deployment secret; the challenge test default is `whsec_aiopen_r2_test`.

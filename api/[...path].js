@@ -1,3 +1,6 @@
-import app from "../server/src/index.js";
+process.env.VERCEL = "1";
+const { default: app } = await import("../server/src/index.js");
 
-export default app;
+export default function handler(req, res) {
+  return app(req, res);
+}

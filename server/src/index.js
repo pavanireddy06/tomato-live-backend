@@ -18,7 +18,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 app.use(cors({ origin: process.env.CLIENT_URL || true, credentials: true }));
-app.use(express.json());
+app.use(express.json({
+  verify(req, res, buffer) {
+    if (req.path === "/api/payments/webhook") req.rawBody = Buffer.from(buffer);
+  }
+}));
 app.use(morgan("dev"));
 
 app.get("/api/health", (req, res) => {
