@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tomato Live API Docs</title></head>
+  <body style="font:16px system-ui;max-width:900px;margin:3rem auto;padding:0 1rem;color:#172033">
+    <h1>Tomato Live API</h1>
+    <p>OpenAPI 3.1 specification: <a href="/openapi.json">/openapi.json</a></p>
+    <p>All API routes are under <code>/api</code>. Protected routes use <code>Authorization: Bearer &lt;JWT&gt;</code>.</p>
+    <div id="swagger-ui"></div>
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css">
+    <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+    <script>SwaggerUIBundle({url:'/openapi.json',dom_id:'#swagger-ui'});</script>
+  </body>
+</html>

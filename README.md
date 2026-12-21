@@ -139,15 +139,20 @@ curl -X POST https://tomato-live-backend.vercel.app/api/orders \
 
 ### Feature status
 
-- Implemented: role-token authentication, input checks, idempotent order creation, legal status transitions, stale rider exclusion, nearest rider offer, offer expiry, location pings, tracking snapshot, signed payment webhook, and order-grounded support responses.
-- Demo limitation: state is in memory. Vercel may restart or run multiple function instances, so data does not persist reliably and parallel dispatch is not production-safe. See [ARCHITECTURE.md](ARCHITECTURE.md) for the production storage design.
+- Implemented: role-token authentication, input checks, customer-scoped idempotency, legal status transitions, stale rider exclusion, 15 km nearest-rider selection, capacity checks, offer expiry, an asynchronous dispatch worker hook, repeated SSE snapshots with ETA, signed payment webhook, support tool functions, and support rate limiting.
+- Demo limitation: actors, orders, offers, and the queue are in process memory. Vercel may restart or run multiple function instances, so state and queue jobs are not durable and dispatch is not safe across instances. Redis GEO, an atomic shared assignment store, and a durable queue are still required for the 50,000 orders/day and zero-double-assignment goals. See [ARCHITECTURE.md](ARCHITECTURE.md).
 - Evaluator setup: `/api/eval/actors` is hidden unless `ENABLE_EVAL_HOOKS=true` is set in the deployment environment.
+- OpenAPI documentation: https://tomato-live-backend.vercel.app/docs (JSON spec at `/openapi.json`).
+- Race check: `npm run test:tomato` covers duplicate idempotency keys, payment gating, and simultaneous acceptance of one rider offer.
+- Load script: `TOMATO_API_URL=https://tomato-live-backend.vercel.app npm run simulate:tomato` creates 200 orders, creates 100 riders, and sends a second location ping after five seconds. It requires evaluator hooks to be enabled.
 
 ### Test log
 
 - `npm run build` — passed locally and in the Vercel production build.
-- JavaScript syntax checks for the API entrypoint and Tomato Live route — passed.
-- Production smoke checks — `/api/health`, evaluator actor creation, idempotent order creation, signed payment webhook, payment-gated status changes, READY dispatch, and rider offer acceptance returned expected results.
+- `npm run test:tomato` — passed: duplicate idempotency key, payment gate, legal transitions, concurrent acceptance race in one process, OpenAPI/docs routes, and an SSE event.
+- `node --check` for API modules and simulator — passed.
+- Production smoke checks on the prior deployment — `/api/health`, evaluator actor creation, idempotent order creation, signed payment webhook, payment-gated status changes, READY dispatch, and rider offer acceptance returned expected results.
+- `npm run simulate:tomato` — added but not completed against production; it creates evaluator data and should be run only against a dedicated test deployment. Local loopback is blocked in this environment.
 - Browser check — Vercel homepage and JS bundle loaded after correcting the Vite asset base path.
 - Limitation found — a multi-step smoke flow lost actor state between function invocations, confirming that process-memory state is not durable across Vercel instances. Persistent storage is required before relying on full workflow tests.
 

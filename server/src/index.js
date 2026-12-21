@@ -10,6 +10,7 @@ import foodRoutes from "./routes/foods.js";
 import orderRoutes from "./routes/orders.js";
 import paymentRoutes from "./routes/payments.js";
 import tomatoRoutes from "./routes/tomato.js";
+import { openApi } from "./openapi.js";
 
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -26,6 +27,10 @@ app.use(morgan("dev"));
 app.get("/api/health", (req, res) => {
   res.json({ success: true, status: "ok" });
 });
+app.get("/openapi.json", (req, res) => res.json(openApi));
+app.get("/api/openapi.json", (req, res) => res.json(openApi));
+app.get("/docs", (req, res) => res.sendFile(path.resolve(__dirname, "docs.html")));
+app.get("/api/docs", (req, res) => res.sendFile(path.resolve(__dirname, "docs.html")));
 
 // The challenge contract reuses /api/orders and /api/payments/webhook, so it
 // must be mounted before the legacy food-delivery routes.

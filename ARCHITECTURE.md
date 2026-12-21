@@ -7,7 +7,8 @@ flowchart LR
   Client[Customer, restaurant, rider clients] -->|HTTPS JSON| API[Express API]
   API --> Auth[Role token middleware]
   Auth --> Orders[Order state machine]
-  Orders --> Dispatch[Nearest rider offer queue]
+  Orders --> Queue[Dispatch queue]
+  Queue --> Dispatch[Nearest rider worker]
   Riders[Rider location pings] --> Dispatch
   Orders --> Track[SSE tracking snapshot]
   Provider[Payment provider] -->|HMAC signed webhook| API
@@ -24,7 +25,7 @@ Legal transitions are `PLACED → ACCEPTED → READY → PICKED_UP → DELIVERED
 
 ## Trade-offs and limits
 
-The challenge implementation stores actors, orders, offers, and idempotency keys in process memory so it can run without external services. That is suitable for a single-instance walkthrough, but Vercel functions can be recycled or run concurrently, so it is not durable or race-safe in production. A production deployment should move order state and idempotency into a transactional database, use Redis GEO for rider discovery and atomic offer claims, and publish tracking events through a shared event bus. Payment webhook verification uses HMAC-SHA256 over `<timestamp>.<raw request body>` with a five-minute timestamp window.
+The current deployment keeps actors, orders, offers, idempotency keys, and the dispatch queue in process memory. Dispatch runs asynchronously after the status response, but the queue is not durable or shared across Vercel instances. This is not production-safe and cannot guarantee the simulator's zero-double-assignment target. A production deployment needs Redis GEO for rider discovery and atomic offer claims, a durable queue, and shared pub/sub for SSE updates. Payment webhook verification uses HMAC-SHA256 over `<timestamp>.<raw request body>` with a five-minute timestamp window.
 
 ## Run locally
 

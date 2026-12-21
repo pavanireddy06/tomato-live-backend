@@ -6,6 +6,8 @@
     "api/[...path].js": { "includeFiles": "server/src/**" }
   },
   "rewrites": [
+    { "source": "/docs", "destination": "/api/docs" },
+    { "source": "/openapi.json", "destination": "/api/openapi.json" },
     { "source": "/api/:path*", "destination": "/api/[...path]" }
   ]
 }
