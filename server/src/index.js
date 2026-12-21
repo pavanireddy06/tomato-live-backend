@@ -10,6 +10,7 @@ import couponRoutes from "./routes/coupons.js";
 import foodRoutes from "./routes/foods.js";
 import orderRoutes from "./routes/orders.js";
 import paymentRoutes from "./routes/payments.js";
+import tomatoRoutes from "./routes/tomato.js";
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -29,6 +30,7 @@ app.use("/api/foods", foodRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api", tomatoRoutes);
 
 const clientDist = path.resolve(__dirname, "../../client/dist");
 app.use(express.static(clientDist));
@@ -45,11 +47,15 @@ app.use((err, req, res, next) => {
   res.status(500).json({ success: false, message: "Server error" });
 });
 
-connectDB()
-  .then(() => {
+const start = async () => {
+  if (process.env.TOMATO_DEMO === "true") {
+    app.listen(port, () => console.log(`Tomato Live API running on port ${port}`));
+    return;
+  }
+  await connectDB();
     app.listen(port, () => console.log(`Server running on port ${port}`));
-  })
-  .catch((error) => {
+};
+start().catch((error) => {
     console.error(error.message);
     process.exit(1);
-  });
+});
