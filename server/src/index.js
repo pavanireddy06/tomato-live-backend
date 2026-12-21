@@ -4,7 +4,6 @@ import express from "express";
 import morgan from "morgan";
 import path from "path";
 import { fileURLToPath } from "url";
-import { connectDB } from "./config/db.js";
 import authRoutes from "./routes/auth.js";
 import couponRoutes from "./routes/coupons.js";
 import foodRoutes from "./routes/foods.js";
@@ -13,7 +12,6 @@ import paymentRoutes from "./routes/payments.js";
 import tomatoRoutes from "./routes/tomato.js";
 
 const app = express();
-const port = process.env.PORT || 5000;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -50,20 +48,5 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ success: false, message: "Server error" });
 });
-
-const start = async () => {
-  if (process.env.TOMATO_DEMO === "true") {
-    app.listen(port, () => console.log(`Tomato Live API running on port ${port}`));
-    return;
-  }
-  await connectDB();
-    app.listen(port, () => console.log(`Server running on port ${port}`));
-};
-if (!process.env.VERCEL) {
-  start().catch((error) => {
-    console.error(error.message);
-    process.exit(1);
-  });
-}
 
 export default app;

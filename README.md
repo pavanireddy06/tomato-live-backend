@@ -40,7 +40,7 @@ Create `server/.env` from `server/.env.example`:
 ```env
 PORT=5000
 MONGO_URI=mongodb://127.0.0.1:27017/fooddeliverydb
-JWT_SECRET=mysecretkey123
+JWT_SECRET=replace-with-a-long-random-secret
 CLIENT_URL=http://localhost:5173
 ```
 
