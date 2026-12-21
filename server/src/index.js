@@ -53,7 +53,8 @@ app.get(/.*/, (req, res) => {
 
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(500).json({ success: false, message: "Server error" });
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({ error: status === 400 ? "invalid_request" : "internal_error", message: status === 400 ? "Request body is invalid" : "Server error" });
 });
 
 export default app;

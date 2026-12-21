@@ -18,7 +18,7 @@ test("payment gate and parallel rider acceptance assign an order once", async (t
   assert.equal((await fetch(`${base}/openapi.json`)).status, 200);
   assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/docs`)).status, 200);
 
-  const actorsResponse = await call("/eval/actors", { method: "POST", headers: { "Content-Type": "application/json" }, ...json({ riders: 2, restaurants: 1, customers: 1, near: { lat: 12.97, lng: 77.59 }, rider_capacity: 2 }) });
+  const actorsResponse = await call("/eval/actors", { method: "POST", headers: { "Content-Type": "application/json" }, ...json({ riders: 2, restaurants: 1, customers: 2, near: { lat: 12.97, lng: 77.59 }, rider_capacity: 2 }) });
   const actors = await actorsResponse.json();
   assert.equal(actorsResponse.status, 200);
   const orderHeaders = { Authorization: `Bearer ${actors.customers[0].token}`, "Idempotency-Key": "race-test-order" };
@@ -38,6 +38,8 @@ test("payment gate and parallel rider acceptance assign an order once", async (t
   const digest = crypto.createHmac("sha256", process.env.WEBHOOK_SECRET).update(`${timestamp}.${body}`).digest("hex");
   const paid = await call("/payments/webhook", { method: "POST", headers: { "X-Signature": `t=${timestamp},v1=${digest}`, "Content-Type": "application/json" }, body });
   assert.equal(paid.status, 200);
+  const duplicatePayment = await call("/payments/webhook", { method: "POST", headers: { "X-Signature": `t=${timestamp},v1=${digest}`, "Content-Type": "application/json" }, body });
+  assert.deepEqual(await duplicatePayment.json(), { received: true, duplicate: true });
   for (const status of ["ACCEPTED", "READY"]) {
     const response = await call(`/orders/${order.id}/status`, { method: "POST", headers: { ...restaurantHeaders, "Content-Type": "application/json" }, ...json({ status }) });
     assert.equal(response.status, 200);
@@ -49,6 +51,12 @@ test("payment gate and parallel rider acceptance assign an order once", async (t
   const accept = () => call(`/riders/${rider.id}/offers/${offers.offers[0].offer_id}/accept`, { method: "POST", headers: { Authorization: `Bearer ${rider.token}`, "Content-Type": "application/json" }, body: "{}" });
   const results = await Promise.all([accept(), accept()]);
   assert.deepEqual(results.map((response) => response.status).sort(), [200, 409]);
+  const outsiderTrack = await call(`/orders/${order.id}/track`, { headers: { Authorization: `Bearer ${actors.customers[1].token}` } });
+  assert.equal(outsiderTrack.status, 404);
+  for (const status of ["PICKED_UP", "DELIVERED"]) {
+    const update = await call(`/orders/${order.id}/status`, { method: "POST", headers: { Authorization: `Bearer ${rider.token}`, "Content-Type": "application/json" }, ...json({ status }) });
+    assert.equal(update.status, 200);
+  }
   const tracked = await call(`/orders/${order.id}/track`, { headers: orderHeaders });
   assert.match(tracked.headers.get("content-type"), /text\/event-stream/);
   const reader = tracked.body.getReader();
