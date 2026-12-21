@@ -142,3 +142,15 @@ curl -X POST https://tomato-live-backend.vercel.app/api/orders \
 - Implemented: role-token authentication, input checks, idempotent order creation, legal status transitions, stale rider exclusion, nearest rider offer, offer expiry, location pings, tracking snapshot, signed payment webhook, and order-grounded support responses.
 - Demo limitation: state is in memory. Vercel may restart or run multiple function instances, so data does not persist reliably and parallel dispatch is not production-safe. See [ARCHITECTURE.md](ARCHITECTURE.md) for the production storage design.
 - Evaluator setup: `/api/eval/actors` is hidden unless `ENABLE_EVAL_HOOKS=true` is set in the deployment environment.
+
+### Test log
+
+- `npm run build` — passed locally and in the Vercel production build.
+- JavaScript syntax checks for the API entrypoint and Tomato Live route — passed.
+- Production smoke checks — `/api/health`, evaluator actor creation, idempotent order creation, signed payment webhook, payment-gated status changes, READY dispatch, and rider offer acceptance returned expected results.
+- Browser check — Vercel homepage and JS bundle loaded after correcting the Vite asset base path.
+- Limitation found — a multi-step smoke flow lost actor state between function invocations, confirming that process-memory state is not durable across Vercel instances. Persistent storage is required before relying on full workflow tests.
+
+### AI usage log
+
+ChatGPT was used to help draft and review the route implementation, deployment configuration, and project documentation. The support endpoint itself is deterministic and reads order state; it does not call an LLM. Review and understand every line before submitting, as required by the walkthrough.
